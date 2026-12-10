@@ -47,6 +47,13 @@ test('robotsUserAgent picks the robots.txt group to obey', async (t) => {
 	assert.deepEqual(skip, [{ url: site.url('/private'), reason: 'robots' }]);
 });
 
+test('a robots.txt group for osmotic applies to the default user agent', async (t) => {
+	const site = await openSite(t, pages('User-agent: osmotic\nDisallow: /private\n'));
+	const { rows, skip } = await scrape(Osmotic.get(site.url('/')).follow().set({ h: 'h1' }));
+	assert.equal(rows.length, 2);
+	assert.deepEqual(skip, [{ url: site.url('/private'), reason: 'robots' }]);
+});
+
 test('Crawl-delay spaces requests to a host, across all slots', async (t) => {
 	const site = await openSite(t, pages('User-agent: *\nCrawl-delay: 0.5\n'));
 	await scrape(Osmotic.get(site.url('/')).follow('a[href="/a"], a[href="/b"]').config({ concurrency: 4 }));

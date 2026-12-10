@@ -14,8 +14,11 @@ test('require and import of the build share one Osmotic class', async () => {
 	assert.equal(esm.Osmotic, cjs.Osmotic);
 });
 
-test('the build defaults userAgent to osmotic/<version from package.json>', () => {
-	const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+test('the build defaults userAgent to osmotic/<version> (+<homepage>) from package.json', () => {
+	const { version, homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
 	const { Osmotic }: Built = require('../dist/index.cjs');
-	assert.equal(Osmotic.get('http://localhost/').opts.userAgent, `osmotic/${version}`);
+	assert.equal(
+		Osmotic.get('http://localhost/').opts.userAgent,
+		`osmotic/${version} (+${homepage.replace(/#.*$/, '')})`,
+	);
 });
