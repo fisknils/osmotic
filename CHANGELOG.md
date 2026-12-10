@@ -4,6 +4,41 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [4.0.0] - 2026-12-10
+
+### Changed
+
+- **Breaking:** pages are standard DOM documents instead of cheerio instances. HTML is
+  parsed with parse5, which follows the HTML standard as browsers do, into linkedom
+  nodes, and osmotic's selectors run on css-select 7. See
+  [Upgrading from 3.x](README.md#upgrading-from-3x) in the README.
+  - `ctx.# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/).
+
+is replaced by `ctx.document`; `ctx.node` is a DOM `Element` or the `Document`.
+
+- `filter()` functions get `(node, data, document)` instead of `($, node, data)`.
+- `loadPage()` returns `{ document, node, url, base }`.
+- Functions in the `pseudos` option get DOM elements.
+- `PageNode` is `Element | Document`, and `Pseudos` is its own type instead of
+  cheerio's; the declarations reference TypeScript's `dom` library.
+- cheerio's jQuery extras (`:first`, `:last`, `:eq()`, `:even`, `:odd`, `:gt()`,
+  `:lt()`) are gone; osmotic's selector extras, `:contains()` and `:has()` work as before.
+- Elements inside `<template>` are no longer matched, as in browsers.
+- **Breaking:** requires Node.js 22.12 or later (`engines` is set), since css-select 7 and
+  parse5 8 are ES modules loaded from the CommonJS build.
+- Parsing takes longer and each open page uses more memory than with cheerio, most on
+  large pages (about 4x the parse time for a 1 MB page). Memory for open pages stays at
+  its peak after they are released, sized to the most nodes open at once.
+
+### Removed
+
+- The cheerio and domhandler dependencies, and with them the css-what versions with
+  moderate advisories (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff).
+
 ## [3.3.3] - 2026-12-10
 
 ### Changed
@@ -188,6 +223,7 @@ const { Osmotic } = require('osmotic');
 
 Last release as `@fisknils/osmo`.
 
+[4.0.0]: https://www.npmjs.com/package/osmotic/v/4.0.0
 [3.3.3]: https://www.npmjs.com/package/osmotic/v/3.3.3
 [3.3.2]: https://www.npmjs.com/package/osmotic/v/3.3.2
 [3.3.1]: https://www.npmjs.com/package/osmotic/v/3.3.1
