@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import { dataStep } from '../commands/data.js';
 import { exportStep } from '../commands/export.js';
 import { filterStep } from '../commands/filter.js';
@@ -19,14 +18,16 @@ import type { Spec } from '../types/specs.js';
 import { collectLinks } from '../utils/collect-links.js';
 import { formatDuration } from '../utils/format-duration.js';
 import { pageBase } from '../utils/page-base.js';
+import { parseHtml } from '../utils/parse-html.js';
 import { builtinPseudos } from '../utils/pseudos.js';
+import { selector } from '../utils/select.js';
 import { sleep } from '../utils/sleep.js';
 import type { CommandHost } from './command-host.js';
 import { Emitter } from './Emitter.js';
 import { addExporter } from './exporters.js';
 import type { ExportTarget } from './ExportTarget.js';
 import { fetchThrough } from './http.js';
-import { pageOf } from './page.js';
+import { bindSelector, pageOf, selectorOf } from './page.js';
 import { loadPlugins, pluginMiddleware } from './plugins.js';
 import { ReleaseTracker } from './ReleaseTracker.js';
 import { RobotsCache } from './RobotsCache.js';
@@ -535,8 +536,8 @@ export class Osmotic {
 	 * ```
 	 */
 	links(ctx: Context, spec: string): string[] {
-		const { $, node, base } = pageOf(ctx);
-		return collectLinks($, node, spec, base);
+		const { document, node, base } = pageOf(ctx);
+		return collectLinks(selectorOf(document), node, spec, base);
 	}
 
 	/**
@@ -592,8 +593,10 @@ export class Osmotic {
 	 * ```
 	 */
 	loadPage(html: string, url: string): Page {
-		const $ = cheerio.load(html, { pseudos: { ...builtinPseudos, ...this.opts.pseudos } });
-		return { $, node: $.root(), url, base: pageBase($, url) };
+		const document = parseHtml(html);
+		const select = selector({ ...builtinPseudos, ...this.opts.pseudos });
+		bindSelector(document, select);
+		return { document, node: document, url, base: pageBase(select, document, url) };
 	}
 
 	/**

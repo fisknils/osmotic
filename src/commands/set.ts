@@ -1,6 +1,6 @@
 import type { Osmotic } from '../core/Osmotic.js';
 import type { CommandHost } from '../core/command-host.js';
-import { letsGo, pageOf } from '../core/page.js';
+import { letsGo, pageOf, selectorOf } from '../core/page.js';
 import type { Step } from '../types/context.js';
 import type { Spec } from '../types/specs.js';
 import { pick } from '../utils/pick.js';
@@ -20,10 +20,11 @@ import { pick } from '../utils/pick.js';
  */
 export function setStep(host: CommandHost, fields: Record<string, Spec>): Step {
 	return letsGo('return', (ctx, next) => {
-		const { $, node, base } = pageOf(ctx);
+		const { document, node, base } = pageOf(ctx);
 		const resolveBase = host.opts.resolveUrls ? base : null;
+		const select = selectorOf(document);
 		const values = Object.fromEntries(
-			Object.entries(fields).map(([key, spec]) => [key, pick($, node, spec, resolveBase)]),
+			Object.entries(fields).map(([key, spec]) => [key, pick(select, node, spec, resolveBase)]),
 		);
 		return next({ ...ctx, data: { ...ctx.data, ...values } });
 	});

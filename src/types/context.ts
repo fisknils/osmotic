@@ -1,17 +1,24 @@
-import type { Cheerio, CheerioAPI } from 'cheerio';
-import type { AnyNode } from 'domhandler';
+/// <reference lib="dom" />
 
 /** Fields collected along a branch of the chain. */
 export type Data = Record<string, unknown>;
 
-/** A DOM node, or the Cheerio-wrapped document root of a freshly loaded page. */
-export type PageNode = AnyNode | Cheerio<AnyNode>;
+/**
+ * The current position in a page: an element, or the document itself right after the page loads.
+ * Read the document's text with `document.documentElement.textContent`, since a
+ * `Document`'s own `textContent` is `null`.
+ */
+export type PageNode = Element | Document;
 
 /** A loaded page and the current position in it. */
 export interface Page {
-	/** The Cheerio instance for the page. */
-	$: CheerioAPI;
-	/** The current element; the document root right after the page loads. */
+	/**
+	 * The page as a DOM document, parsed the way browsers parse HTML (with linkedom nodes).
+	 * Its own `querySelector()` and `querySelectorAll()` take standard CSS selectors only, not
+	 * osmotic's selector extras.
+	 */
+	document: Document;
+	/** The current element; the document itself right after the page loads. */
 	node: PageNode;
 	/** The page URL, after redirects. */
 	url: string;

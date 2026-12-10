@@ -1,5 +1,5 @@
 import type { Osmotic } from '../core/Osmotic.js';
-import { all, letsGo, pageOf } from '../core/page.js';
+import { all, letsGo, pageOf, selectorOf } from '../core/page.js';
 import type { Step } from '../types/context.js';
 import { normalizeSelector } from '../utils/normalize-selector.js';
 
@@ -14,8 +14,8 @@ import { normalizeSelector } from '../utils/normalize-selector.js';
  */
 export function findStep(selector: string): Step {
 	return letsGo('return', (ctx, next) => {
-		const { $, node } = pageOf(ctx);
-		const els = $(node).find(normalizeSelector(selector)).toArray();
+		const { document, node } = pageOf(ctx);
+		const els = selectorOf(document).all(normalizeSelector(selector), node);
 		return all(els.map((el) => next({ ...ctx, node: el })));
 	});
 }
