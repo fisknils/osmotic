@@ -53,15 +53,20 @@ for (const command of ['follow', 'recurse'] as const) {
 // substring as a slice of the whole page. The parser may build new strings anyway, so this
 // guards the outcome rather than detach() itself.
 test("extracted values don't keep the pages' HTML alive", async (t) => {
+	const crawl = (site: { url(path: string): string }, rows: unknown[]) =>
+		Osmotic.get(site.url(archivePage(1)))
+			.follow('article a@href')
+			.set({ slug: 'article@data-slug' }) // At least 13 characters, so V8 may keep it as a slice of the HTML
+			.data((d) => void rows.push(d))
+			.config({ concurrency: 4 })
+			.run();
 	const site = await openSite(t, archive({ pages: 1, articles: 10, padding: 1_000_000 }));
+	// linkedom's per-node bookkeeping stays sized to the most nodes alive at once, so crawl once
+	// to reach that peak first; it isn't memory kept by the values
+	await crawl(site, []);
 	const rows: unknown[] = [];
 	const before = await heapUsed();
-	await Osmotic.get(site.url(archivePage(1)))
-		.follow('article a@href')
-		.set({ slug: 'article@data-slug' }) // At least 13 characters, so V8 may keep it as a slice of the HTML
-		.data((d) => void rows.push(d))
-		.config({ concurrency: 4 })
-		.run();
+	await crawl(site, rows);
 	const kept = (await heapUsed()) - before;
 	assert.equal(rows.length, 10);
 	assert.ok(kept < 3_000_000, `${(kept / 1e6).toFixed(1)} MB kept for 10 short values from 10 MB of pages`);
