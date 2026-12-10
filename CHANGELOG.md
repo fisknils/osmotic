@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] - 2026-12-10
+
+### Added
+
+- `timeout` option, globally and per slot: the most milliseconds a page request may
+  take, from sending it until its body is read, fetch middleware included. A request that
+  runs out of time is aborted, frees its slot and fails with a `TimeoutError`. The
+  default, `0`, keeps the current behavior of no limit of osmotic's own.
+- `req.signal` in fetch middleware: an `AbortSignal` that aborts at the timeout, for
+  middleware to pass on to requests it makes itself.
+
 ## [4.0.0] - 2026-12-10
 
 ### Changed

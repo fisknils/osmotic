@@ -1,6 +1,6 @@
 {
 	"name": "osmotic",
-	"version": "4.0.0",
+	"version": "4.1.0",
 	"description": "Chainable web scraper for Node.js: find, extract and follow with CSS selectors, respects robots.txt, exports results through plugins such as CSV",
 	"keywords": [
 		"osmotic",
