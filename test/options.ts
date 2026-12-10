@@ -51,12 +51,13 @@ test('userAgent and headers are sent with every request', async (t) => {
 	}
 });
 
-test('the default user agent is osmotic/<version from package.json>', async (t) => {
-	const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+test('the default user agent is osmotic/<version> (+<homepage>) from package.json', async (t) => {
+	const { version, homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
+	const expected = `osmotic/${version} (+${homepage.replace(/#.*$/, '')})`;
 	const site = await openSite(t, news);
 	await scrape(Osmotic.get(site.url('/')));
 	assert.ok(site.requests.length >= 2, 'robots.txt and the page');
-	for (const r of site.requests) assert.equal(r.headers['user-agent'], `osmotic/${version}`);
+	for (const r of site.requests) assert.equal(r.headers['user-agent'], expected);
 });
 
 test('slots set the number of parallel requests and their own identity', async (t) => {

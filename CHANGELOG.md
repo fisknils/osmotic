@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [3.3.3] - 2026-12-10
+
+### Changed
+
+- The default `userAgent` links to osmotic's homepage, following the `Name/version (+URL)`
+  convention: `osmotic/3.3.3 (+https://github.com/fisknils/osmotic)`. Site owners can see
+  what is crawling them; robots.txt groups for `osmotic` still apply.
+
 ## [3.3.2] - 2026-12-10
 
 ### Fixed
@@ -180,6 +188,7 @@ const { Osmotic } = require('osmotic');
 
 Last release as `@fisknils/osmo`.
 
+[3.3.3]: https://www.npmjs.com/package/osmotic/v/3.3.3
 [3.3.2]: https://www.npmjs.com/package/osmotic/v/3.3.2
 [3.3.1]: https://www.npmjs.com/package/osmotic/v/3.3.1
 [3.3.0]: https://www.npmjs.com/package/osmotic/v/3.3.0
