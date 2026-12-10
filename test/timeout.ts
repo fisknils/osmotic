@@ -87,6 +87,7 @@ test('middleware that ignores req.signal still times out, and its callbacks run 
 	const site = await openSite(t, pages);
 	let released = false;
 	let releasedAtError: boolean | null = null;
+	let erroredAfter = Infinity;
 	const started = Date.now();
 	const { error } = await scrape(
 		Osmotic.get(site.url('/fast'))
@@ -95,12 +96,14 @@ test('middleware that ignores req.signal still times out, and its callbacks run 
 				await sleep(600); // Ignores req.signal
 				return new Response('<h1>late</h1>', { headers: { 'content-type': 'text/html' } });
 			})
-			.on('error', () => (releasedAtError = released))
+			.on('error', () => {
+				erroredAfter = Date.now() - started;
+				releasedAtError = released;
+			})
 			.config({ timeout: 100 }),
 	);
-	assert.ok(Date.now() - started < 500, 'the run went on without waiting for the middleware');
+	assert.ok(erroredAfter < 500, `timed out after ${erroredAfter}ms, so it waited for the middleware`);
 	assert.equal((error[0]?.error as Error)?.name, 'TimeoutError');
 	assert.equal(releasedAtError, false, 'callbacks wait for the middleware that may still use them');
-	for (let i = 0; i < 40 && !released; i++) await sleep(50);
-	assert.equal(released, true, 'callbacks ran once the middleware settled');
+	assert.equal(released, true, 'callbacks ran once the middleware settled, before the run ended');
 });
