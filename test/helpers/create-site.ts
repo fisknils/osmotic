@@ -19,6 +19,8 @@ export type SitePage =
 			redirect?: string;
 			/** Milliseconds to wait before responding. */
 			wait?: number;
+			/** Send the body one character at a time, this many milliseconds apart. */
+			drip?: number;
 	  };
 
 /** A request the site received. */
@@ -85,6 +87,7 @@ export async function createSite(pages: Record<string, SitePage>): Promise<Site>
 			headers = {},
 			redirect,
 			wait = 0,
+			drip = 0,
 		} = typeof page === 'string' ? { body: page } : page;
 		if (wait) await new Promise((r) => setTimeout(r, wait));
 		res.writeHead(status ?? (redirect ? 302 : 200), {
@@ -92,7 +95,13 @@ export async function createSite(pages: Record<string, SitePage>): Promise<Site>
 			...(redirect ? { location: fill(redirect) } : {}),
 			...headers,
 		});
-		res.end(fill(body));
+		if (!drip) return res.end(fill(body));
+		for (const char of fill(body)) {
+			if (res.destroyed) return;
+			res.write(char);
+			await new Promise((r) => setTimeout(r, drip));
+		}
+		res.end();
 	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const { port } = server.address() as AddressInfo;
