@@ -123,7 +123,7 @@ A bugfix may skip the automated test only when one isn't practical, such as for 
 
 ## Commits
 
-- Commit messages should be short and informative.
+- Commit messages should be short (max 160 chars), informative and at most 1 line.
 - If needed, split up changes (files) into several commits for more valuable commit messages.
 
 ## Pull requests
