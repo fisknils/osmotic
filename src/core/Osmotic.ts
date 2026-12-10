@@ -21,6 +21,7 @@ import { pageBase } from '../utils/page-base.js';
 import { parseHtml } from '../utils/parse-html.js';
 import { builtinPseudos } from '../utils/pseudos.js';
 import { selector } from '../utils/select.js';
+import { raceSignal } from '../utils/race-signal.js';
 import { sleep } from '../utils/sleep.js';
 import type { CommandHost } from './command-host.js';
 import { Emitter } from './Emitter.js';
@@ -67,6 +68,7 @@ export class Osmotic {
 		concurrency: 4,
 		maxPages: 100,
 		delay: 0,
+		timeout: 0,
 		userAgent: DEFAULT_USER_AGENT,
 		headers: {},
 		pseudos: {},
@@ -132,7 +134,7 @@ export class Osmotic {
 	 *
 	 * @example
 	 * ```ts
-	 * .config({ concurrency: 2, delay: 500, maxPages: 1000 })
+	 * .config({ concurrency: 2, delay: 500, timeout: 30_000, maxPages: 1000 })
 	 * ```
 	 */
 	config(opts: Partial<OsmoticOptions>): this {
@@ -752,17 +754,29 @@ export class Osmotic {
 		const attached = new Map<string, unknown>();
 		const callbacks: (() => unknown)[] = [];
 		let page: Page | null = null;
+		let late: Promise<unknown> | null = null; // Middleware still running after the timeout
 		try {
 			await this.waitTurn(run, slot, url);
 			const started = Date.now();
-			const res = await this.slotFetch(slot, url, attached, callbacks);
+			const timeout = slot.timeout ?? this.opts.timeout;
+			const signal = timeout > 0 ? AbortSignal.timeout(timeout) : undefined;
+			const fetching = this.slotFetch(slot, url, attached, callbacks, signal);
+			let res: Response;
+			try {
+				// Raced too, for middleware that ignores the signal
+				res = await raceSignal(fetching, signal);
+			} catch (err) {
+				if (signal?.aborted) late = fetching.then((r) => r.body?.cancel().catch(() => {}));
+				throw err;
+			}
 			const html = (res.headers.get('content-type') || '').includes('html');
 			if (!res.ok || !html) {
 				res.body?.cancel().catch(() => {}); // Release the unread body and its connection
 				return this.skip(url, res.ok ? 'contentType' : 'status', res.status);
 			}
 			const finalUrl = res.url || url; // Constructed Responses (e.g. from middleware) have no url
-			page = { ...this.loadPage(await res.text(), finalUrl), attached: Object.freeze(Object.fromEntries(attached)) };
+			const text = await raceSignal(res.text(), signal);
+			page = { ...this.loadPage(text, finalUrl), attached: Object.freeze(Object.fromEntries(attached)) };
 			const ms = Date.now() - started;
 			run.pages++;
 			run.pageMs += ms;
@@ -774,8 +788,9 @@ export class Osmotic {
 			return null;
 		} finally {
 			run.pool.release(slot);
-			// Skipped and failed pages are released right away
-			if (callbacks.length) {
+			// Skipped and failed pages are released right away, timed-out ones once their middleware settles
+			if (late) run.releases.releaseAfter(late, callbacks);
+			else if (callbacks.length) {
 				if (!page) run.releases.release(callbacks);
 				else if (track) run.releases.track(page.attached!, callbacks);
 				else run.releases.defer(callbacks);
@@ -809,6 +824,7 @@ export class Osmotic {
 		url: string,
 		attached: Map<string, unknown>,
 		callbacks: (() => unknown)[],
+		signal: AbortSignal | undefined,
 	): Promise<Response> {
 		let open = true;
 		const check = (name: string) => {
@@ -817,6 +833,7 @@ export class Osmotic {
 		const req: FetchRequest = {
 			url,
 			slot,
+			...(signal ? { signal } : {}),
 			headers: {
 				'User-Agent': slot.userAgent ?? this.opts.userAgent,
 				...this.opts.headers,

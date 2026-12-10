@@ -17,6 +17,8 @@ export interface SlotConfig {
 	delay?: number;
 	/** Extra headers, applied over the global ones. */
 	headers?: Record<string, string>;
+	/** Most milliseconds one of this slot's page requests may take; `0` for no limit. */
+	timeout?: number;
 }
 
 /** A concurrent request slot. */
@@ -42,6 +44,15 @@ export interface OsmoticOptions {
 	 * @defaultValue `0`
 	 */
 	delay: number;
+	/**
+	 * Most milliseconds a page request may take, from sending it until its body is read,
+	 * fetch middleware included; `0` for no limit. Waiting for a slot, `delay` and
+	 * `Crawl-delay` don't count. A request that runs out of time is aborted and fails with a
+	 * `TimeoutError`, reported as an `error` event. robots.txt requests keep their own
+	 * 10-second limit.
+	 * @defaultValue `0`
+	 */
+	timeout: number;
 	/**
 	 * `User-Agent` header. The default names osmotic and its version, and links to its homepage
 	 * for site owners; robots.txt groups for `osmotic` apply to it.
