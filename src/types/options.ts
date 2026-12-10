@@ -39,8 +39,9 @@ export interface OsmoticOptions {
 	 */
 	delay: number;
 	/**
-	 * `User-Agent` header.
-	 * @defaultValue `'osmotic/<version>'`, such as `'osmotic/3.3.2'`
+	 * `User-Agent` header. The default names osmotic and its version, and links to its homepage
+	 * for site owners; robots.txt groups for `osmotic` apply to it.
+	 * @defaultValue `'osmotic/<version> (+https://github.com/fisknils/osmotic)'`
 	 */
 	userAgent: string;
 	/**
