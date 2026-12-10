@@ -12,6 +12,14 @@ export interface FetchRequest {
 	/** The slot making the request. */
 	slot: Slot;
 	/**
+	 * Aborts when the page load runs out of time, with a `TimeoutError` as its reason;
+	 * `undefined` without a `timeout`. The built-in HTTP request uses it. Pass it on to requests
+	 * the middleware makes itself, so they stop too: the page load fails at the timeout either
+	 * way, but work that ignores the signal goes on until it ends by itself, and the run waits
+	 * for it before it ends.
+	 */
+	signal?: AbortSignal;
+	/**
 	 * Attach a value to the page this request loads. Steps read it from `ctx.attached[key]`
 	 * until the chain leaves the page, as `get()`, `follow()` and `recurse()` do. A later call
 	 * with the same key overwrites the value, also across repeated `next(req)` calls.

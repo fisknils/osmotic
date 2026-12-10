@@ -104,6 +104,19 @@ export class ReleaseTracker {
 		}
 	}
 
+	// Release callbacks once work that may still use them settles, such as fetch middleware
+	// that ran out of time; the run's end waits for it. Callbacks added meanwhile are included.
+	releaseAfter(work: Promise<unknown>, callbacks: Callback[]): void {
+		const done = work
+			.then(
+				() => {},
+				() => {},
+			)
+			.then(() => this.release(callbacks))
+			.finally(() => this.running.delete(done));
+		this.running.add(done);
+	}
+
 	// At the end of the run: release every page still open and wait for all callbacks.
 	// Pages that are tracked after this, by branches still running after a failure, are
 	// released right away.

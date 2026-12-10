@@ -15,8 +15,8 @@ export function fetchThrough(middleware: FetchMiddleware[], req: FetchRequest): 
 }
 
 // The actual HTTP request, at the end of the middleware chain
-async function rawFetch({ url, headers, slot }: FetchRequest): Promise<Response> {
-	if (!slot.proxy) return fetch(url, { headers });
+async function rawFetch({ url, headers, slot, signal }: FetchRequest): Promise<Response> {
+	if (!slot.proxy) return fetch(url, { headers, signal });
 
 	// Proxies need undici (npm install undici); loaded only when a slot uses one
 	const undici = await import('undici');
@@ -25,5 +25,5 @@ async function rawFetch({ url, headers, slot }: FetchRequest): Promise<Response>
 		dispatcher = new undici.ProxyAgent(slot.proxy);
 		dispatchers.set(slot, dispatcher);
 	}
-	return (await undici.fetch(url, { headers, dispatcher })) as unknown as Response;
+	return (await undici.fetch(url, { headers, dispatcher, signal })) as unknown as Response;
 }

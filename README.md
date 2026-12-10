@@ -264,6 +264,7 @@ specs. The DOM's own `querySelector()` and `querySelectorAll()` in your custom s
 | `concurrency`       | `4`                                                          | Maximum parallel requests. Ignored when `slots` is set.                                                                          |
 | `maxPages`          | `100`                                                        | Maximum number of fetch attempts per run.                                                                                        |
 | `delay`             | `0`                                                          | Milliseconds to wait before each request.                                                                                        |
+| `timeout`           | `0`                                                          | Most milliseconds a page request may take, body included; `0` for no limit. See below.                                           |
 | `userAgent`         | `"osmotic/<version> (+https://github.com/fisknils/osmotic)"` | `User-Agent` header, such as `osmotic/3.3.3 (+https://github.com/fisknils/osmotic)`. robots.txt rules for `osmotic` apply to it. |
 | `headers`           | `{}`                                                         | Extra headers for every request.                                                                                                 |
 | `slots`             | `null`                                                       | Per-slot settings, see below.                                                                                                    |
@@ -277,6 +278,24 @@ Only HTML responses with a 2xx status continue the chain. Other responses and
 network errors end that branch; network errors are also logged, unless an
 [`error` handler](#events) is registered.
 
+### Timeouts
+
+Without `timeout`, a server that never answers holds a slot for undici's own limits:
+5 minutes for the headers, and 5 minutes of silence between parts of the body, so a
+server that sends a byte now and then can hold it far longer. With `timeout`, a page
+request that takes longer is aborted and frees its slot:
+
+```js
+.config({ timeout: 30_000 })
+```
+
+The time runs from sending the request until its body is read, including
+[fetch middleware](#fetch-middleware-usefetchmw) and any retries it makes. Waiting
+for a slot, `delay` and `Crawl-delay` don't count. A page that runs out of time ends
+its branch like a network error: the `error` event gets a `TimeoutError`. Slots can
+set their own `timeout`, and `0` turns the limit off. `robots.txt` requests keep
+their own 10-second limit.
+
 ### Slots: proxies and per-request identities
 
 Requests run through a fixed pool of slots. By default there are `concurrency`
@@ -287,7 +306,7 @@ to the global option:
 .config({
 	slots: [
 		{ proxy: 'http://proxy1:8080', userAgent: 'Agent A', delay: 500 },
-		{ proxy: 'http://proxy2:8080', headers: { 'Accept-Language': 'sv' } },
+		{ proxy: 'http://proxy2:8080', headers: { 'Accept-Language': 'sv' }, timeout: 60_000 },
 	],
 })
 ```
@@ -376,6 +395,12 @@ Osmotic.get('https://example.com').useFetch(retry(2)); /* ... */
 A middleware can carry `onStart` and `onEnd` functions. `useFetch()` registers them
 as [`start` and `end` handlers](#events), so a middleware can set up and clean up
 after itself.
+
+With a [`timeout`](#timeouts), `req.signal` is an `AbortSignal` that aborts when the
+page runs out of time. `next(req)` passes it on to the HTTP request; a middleware that
+makes requests of its own, such as through a browser, should pass it on to them too.
+The page fails at the timeout either way, but work that ignores the signal goes on,
+and the run waits for it before it ends.
 
 ### Pages that hold resources: `req.attach()` and `req.onRelease()`
 
