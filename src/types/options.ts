@@ -40,7 +40,7 @@ export interface OsmoticOptions {
 	delay: number;
 	/**
 	 * `User-Agent` header.
-	 * @defaultValue `'osmotic/0.1'`
+	 * @defaultValue `'osmotic/<version>'`, such as `'osmotic/3.3.2'`
 	 */
 	userAgent: string;
 	/**

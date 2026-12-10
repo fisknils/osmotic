@@ -242,19 +242,19 @@ selector alias or a function `(element, argument) => boolean`:
 
 ## Options
 
-| Option              | Default         | Description                                                      |
-| ------------------- | --------------- | ---------------------------------------------------------------- |
-| `concurrency`       | `4`             | Maximum parallel requests. Ignored when `slots` is set.          |
-| `maxPages`          | `100`           | Maximum number of fetch attempts per run.                        |
-| `delay`             | `0`             | Milliseconds to wait before each request.                        |
-| `userAgent`         | `"osmotic/0.1"` | `User-Agent` header.                                             |
-| `headers`           | `{}`            | Extra headers for every request.                                 |
-| `slots`             | `null`          | Per-slot settings, see below.                                    |
-| `respectRobots`     | `true`          | Skip URLs disallowed by the site's `robots.txt`.                 |
-| `respectCrawlDelay` | `true`          | Space requests to a site by its `Crawl-delay`, across all slots. |
-| `robotsUserAgent`   | `null`          | User agent to match in `robots.txt`. Defaults to `userAgent`.    |
-| `resolveUrls`       | `true`          | Return URL attributes from `set()` as absolute URLs.             |
-| `pseudos`           | `{}`            | Custom selector pseudo-classes.                                  |
+| Option              | Default               | Description                                                           |
+| ------------------- | --------------------- | --------------------------------------------------------------------- |
+| `concurrency`       | `4`                   | Maximum parallel requests. Ignored when `slots` is set.               |
+| `maxPages`          | `100`                 | Maximum number of fetch attempts per run.                             |
+| `delay`             | `0`                   | Milliseconds to wait before each request.                             |
+| `userAgent`         | `"osmotic/<version>"` | `User-Agent` header, with osmotic's version, such as `osmotic/3.3.2`. |
+| `headers`           | `{}`                  | Extra headers for every request.                                      |
+| `slots`             | `null`                | Per-slot settings, see below.                                         |
+| `respectRobots`     | `true`                | Skip URLs disallowed by the site's `robots.txt`.                      |
+| `respectCrawlDelay` | `true`                | Space requests to a site by its `Crawl-delay`, across all slots.      |
+| `robotsUserAgent`   | `null`                | User agent to match in `robots.txt`. Defaults to `userAgent`.         |
+| `resolveUrls`       | `true`                | Return URL attributes from `set()` as absolute URLs.                  |
+| `pseudos`           | `{}`                  | Custom selector pseudo-classes.                                       |
 
 Only HTML responses with a 2xx status continue the chain. Other responses and
 network errors end that branch; network errors are also logged, unless an

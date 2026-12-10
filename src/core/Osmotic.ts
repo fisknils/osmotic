@@ -31,6 +31,7 @@ import { loadPlugins, pluginMiddleware } from './plugins.js';
 import { ReleaseTracker } from './ReleaseTracker.js';
 import { RobotsCache } from './RobotsCache.js';
 import { SlotPool } from './SlotPool.js';
+import { VERSION } from './version.js';
 
 // State that lives for a single run()
 interface RunState {
@@ -65,7 +66,7 @@ export class Osmotic {
 		concurrency: 4,
 		maxPages: 100,
 		delay: 0,
-		userAgent: 'osmotic/0.1',
+		userAgent: `osmotic/${VERSION}`,
 		headers: {},
 		pseudos: {},
 		slots: null,
