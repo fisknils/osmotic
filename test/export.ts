@@ -130,7 +130,7 @@ test('stats.rows counts rows per file, and every run starts a fresh exporter', a
 	let stats: unknown;
 	const chain = ranks(site.url('/'))
 		.export('export-test-runs', 'all.out')
-		.filter(($, node, data) => data.rank === '1.')
+		.filter((node, data) => data.rank === '1.')
 		.export('export-test-runs', 'first.out')
 		.on('end', (e) => (stats = e.stats.rows));
 	await chain.run();

@@ -1,6 +1,7 @@
-import type { CheerioAPI } from 'cheerio';
 import { splitSpec } from './split-spec.js';
 import { resolveAttr } from './resolve-attr.js';
+import type { Selector } from './select.js';
+import { textOf } from './text-of.js';
 import type { PageNode } from '../types/context.js';
 import type { Extracted, Spec } from '../types/specs.js';
 
@@ -9,6 +10,10 @@ import type { Extracted, Spec } from '../types/specs.js';
 // would otherwise keep a large part of the page's HTML alive.
 const detach = (v: string | undefined): string | undefined =>
 	v === undefined ? v : (JSON.parse(JSON.stringify(v)) as string);
+
+// An attribute of an element; the document has none
+const attrOf = (node: PageNode, attr: string): string | undefined =>
+	node.nodeType === 1 ? ((node as Element).getAttribute(attr) ?? undefined) : undefined;
 
 // Extract a value relative to node. Spec forms:
 //   "selector"        text of the first match
@@ -19,7 +24,7 @@ const detach = (v: string | undefined): string | undefined =>
 //                     the selector takes no @attr
 //   { key: spec }     nested object, each spec resolved relative to node
 // When base is given, URL attributes are resolved to absolute URLs against it.
-export function pick($: CheerioAPI, node: PageNode, spec: Spec, base: string | null = null): Extracted {
+export function pick(select: Selector, node: PageNode, spec: Spec, base: string | null = null): Extracted {
 	if (Array.isArray(spec)) {
 		const [first, fields] = spec;
 		const isFields = fields !== null && typeof fields === 'object' && !Array.isArray(fields);
@@ -31,19 +36,20 @@ export function pick($: CheerioAPI, node: PageNode, spec: Spec, base: string | n
 			if (attr) {
 				throw new Error(`The selector of a list spec takes no @attr: "${first}"`);
 			}
-			const targets = sel ? $(node).find(sel).toArray() : [node];
-			return targets.map((el) => pick($, el, fields, base));
+			const targets = sel ? select.all(sel, node) : [node];
+			return targets.map((el) => pick(select, el, fields, base));
 		}
 		const [sel, attr] = splitSpec(first);
-		const targets = sel ? $(node).find(sel).toArray() : [node];
+		const targets = sel ? select.all(sel, node) : [node];
 		return targets
-			.map((el) => (attr ? resolveAttr(attr, detach($(el).attr(attr)), base) : $(el).text().trim()))
+			.map((el) => (attr ? resolveAttr(attr, detach(attrOf(el, attr)), base) : textOf(el).trim()))
 			.filter((v) => v !== undefined);
 	}
 	if (spec && typeof spec === 'object') {
-		return Object.fromEntries(Object.entries(spec).map(([k, s]) => [k, pick($, node, s, base)]));
+		return Object.fromEntries(Object.entries(spec).map(([k, s]) => [k, pick(select, node, s, base)]));
 	}
 	const [sel, attr] = splitSpec(spec);
-	const target = sel ? $(node).find(sel).first() : $(node);
-	return attr ? resolveAttr(attr, detach(target.attr(attr)), base) : target.text().trim();
+	const target = sel ? select.one(sel, node) : node;
+	if (!target) return attr ? undefined : '';
+	return attr ? resolveAttr(attr, detach(attrOf(target, attr)), base) : textOf(target).trim();
 }

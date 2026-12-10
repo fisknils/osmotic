@@ -2,8 +2,9 @@
 
 A small, chainable web scraper for Node.js. Describe a crawl as a chain of steps
 (load a page, find elements, extract fields, follow links, and so on), then
-`run()` it. Pages are parsed with [cheerio](https://cheerio.js.org/), so selectors
-are plain CSS with a few additions.
+`run()` it. Pages are parsed the way browsers parse them into standard DOM nodes, so
+selectors are plain CSS with a few additions, and a selector copied from your browser's
+devtools matches the same elements.
 
 Inspired by [node-osmosis](https://github.com/rchipka/node-osmosis).
 
@@ -29,7 +30,7 @@ Osmotic.get('https://news.ycombinator.com')
 - Extensible through custom steps, fetch middleware, reusable commands and plugins
 - Written in TypeScript; ships ESM and CommonJS entry points with type declarations
 
-Requires Node.js 18 or later (it uses the built-in `fetch`).
+Requires Node.js 22.12 or later.
 
 ## Installation
 
@@ -53,13 +54,20 @@ import { Osmotic } from 'osmotic';
 Each command adds a step. When you call `run()`, a context object flows through the
 steps in order:
 
-| Field  | Meaning                                                          |
-| ------ | ---------------------------------------------------------------- |
-| `data` | Fields collected so far (starts as `{}`)                         |
-| `$`    | The cheerio instance for the current page                        |
-| `node` | The current element (the document root right after a page loads) |
-| `url`  | The current page URL (after redirects)                           |
-| `base` | Base for relative links: `<base href>` if present, else `url`    |
+| Field      | Meaning                                                              |
+| ---------- | -------------------------------------------------------------------- |
+| `data`     | Fields collected so far (starts as `{}`)                             |
+| `document` | The current page as a DOM `Document`                                 |
+| `node`     | The current element (the `document` itself right after a page loads) |
+| `url`      | The current page URL (after redirects)                               |
+| `base`     | Base for relative links: `<base href>` if present, else `url`        |
+
+`document` and `node` are standard DOM nodes, so custom steps and `filter()` functions
+use the DOM API you know from the browser: `getAttribute()`, `textContent`,
+`querySelector()`, `closest()` and so on. HTML is parsed with
+[parse5](https://github.com/inikulin/parse5), which follows the HTML standard, into
+lightweight [linkedom](https://github.com/WebReflection/linkedom) nodes. No scripts
+run and nothing else is loaded.
 
 A step can stop the branch, continue it, or split it. For example, `find("li")`
 continues once per `<li>`, so every step after it runs once per list item, and the
@@ -103,11 +111,13 @@ value is a [spec](#extraction-specs).
 Continues only if `test` passes:
 
 - **Selector string:** passes when the current node contains a match.
-- **Function** `($, node, data) => boolean | Promise<boolean>`: passes when it returns true.
+- **Function** `(node, data, document) => boolean | Promise<boolean>`: passes when it returns true.
+  `node` is the current element (or the document right after a page loads), `data` the
+  fields collected so far, and `document` the page.
 
 ```js
-const isProductPage = ($) =>
-	$('script[type="application/ld+json"]').text().includes('"Product"');
+const isProductPage = (node, data, document) =>
+	document.querySelector('script[type="application/ld+json"]')?.textContent.includes('"Product"');
 
 .filter(isProductPage)
 ```
@@ -218,7 +228,7 @@ and `data`. Each candidate in a `srcset` is resolved too.
 
 ### Selector extras
 
-On top of standard CSS selectors, osmotic supports:
+On top of standard CSS selectors, osmotic's commands support:
 
 - **XPath-style indexes:** `span[2]` means `span:nth-of-type(2)`. Brackets inside
   quoted strings are left alone.
@@ -228,8 +238,11 @@ On top of standard CSS selectors, osmotic supports:
   `span:text-match("^[0-9]+ W$")`. Write `[0-9]` rather than `\d`, since backslashes
   don't survive the selector parser.
 
+[css-select](https://github.com/fb55/css-select)'s additions such as `:contains("…")`
+work too.
+
 You can add your own pseudo-classes with the `pseudos` option. Each one is either a
-selector alias or a function `(element, argument) => boolean`:
+selector alias or a function `(element, argument) => boolean`, which gets a DOM element:
 
 ```js
 .config({
@@ -239,6 +252,10 @@ selector alias or a function `(element, argument) => boolean`:
 	},
 })
 ```
+
+The extras work in osmotic's commands (`find`, `set`, `filter`, `follow`, `recurse`) and
+specs. The DOM's own `querySelector()` and `querySelectorAll()` in your custom steps and
+`filter()` functions take standard CSS only.
 
 ## Options
 
@@ -438,8 +455,9 @@ registered through one is available through the other.
 
 ### Acting on a loaded page: `loadPage()` and `inSlot()`
 
-`this.loadPage(html, url)` parses HTML the way fetched pages are parsed: with the
-[selector extras](#selector-extras), the `pseudos` option and `<base href>`. It fires no
+`this.loadPage(html, url)` parses HTML the way fetched pages are parsed, and returns
+`{ document, node, url, base }`: the base comes from `<base href>`, and the commands after
+it use the [selector extras](#selector-extras) and the chain's `pseudos` option. It fires no
 `page` event, doesn't count toward `maxPages` or `stats.pages`, and also works outside
 `run()`. The page it returns has no `attached` key, so spreading it over the context
 keeps the current page's attached values, and the page stays open.
@@ -621,11 +639,32 @@ runs or count how many are active.
 ## TypeScript
 
 Type declarations are included for both entry points. Useful exported types
-include `Step`, `Context`, `Spec`, `OsmoticOptions`, `SlotConfig`, `FetchMiddleware`,
+include `Step`, `Context`, `Page`, `PageNode`, `Pseudos`, `Spec`, `OsmoticOptions`, `SlotConfig`, `FetchMiddleware`,
 `FetchRequest`, `RecurseOptions`, `InSlotOptions`, `FilterTest`, `OsmoticEvents`, `RunStats`,
 `SkipReason`, `OsmoticPlugin`, `PluginInput`, `Exporter`, `ExporterFactory`,
 `ExportTypes` and `ExportOptions`. The public API carries TSDoc comments, so editors show
 documentation on hover.
+
+Pages use the DOM's own types (`Document`, `Element`), so the declarations load the `dom`
+library of TypeScript, also when your `tsconfig.json` leaves it out.
+
+## Upgrading from 3.x
+
+osmotic 4 parses pages into standard DOM nodes instead of cheerio, and requires
+Node.js 22.12 or later.
+
+- `ctx.$` is gone. Use `ctx.document`, and `ctx.node` is a DOM `Element` or the
+  `Document`: `$(ctx.node).attr('href')` becomes `ctx.node.getAttribute('href')`, and
+  `$(ctx.node).text()` becomes `ctx.node.textContent`.
+- `filter()` functions get `(node, data, document)` instead of `($, node, data)`.
+- `loadPage()` returns `{ document, node, url, base }` instead of `{ $, node, url, base }`.
+- Functions in the `pseudos` option get DOM elements: `el.attribs.x` becomes
+  `el.getAttribute('x')`, and `el.children` holds only elements.
+- cheerio's jQuery extras `:first`, `:last`, `:eq()`, `:even`, `:odd`, `:gt()` and `:lt()`
+  are gone; use `:first-of-type`, `:nth-of-type()` or osmotic's `[n]` indexes.
+- Elements inside `<template>` are no longer matched, as in browsers.
+
+Specs, commands, options, events, middleware, exporters and plugins are unchanged.
 
 ## Development
 
@@ -647,7 +686,7 @@ Code uses single quotes and tab indentation, set in `.prettierrc.json` and
 | `src/core/`                       | The `Osmotic` class and what it runs on: events, exporters, plugin loading, fetch middleware, `robots.txt` cache, slot pool |
 | `src/commands/`                   | The built-in chain commands, one file per command (`get.ts`, `find.ts`, `recurse.ts` and so on)                             |
 | `src/types/`                      | Public types, one file per concern                                                                                          |
-| `src/utils/`                      | Small helpers: extraction specs, link collection, selector extras, URL resolution                                           |
+| `src/utils/`                      | Small helpers: HTML parsing, selectors and their extras, extraction specs, link collection, URL resolution                  |
 
 Examples are in [`examples/`](examples/). Tests are in [`test/`](test/), served from local
 test sites built with `test/helpers/create-site.ts`, and type tests in [`test-d/`](test-d/).

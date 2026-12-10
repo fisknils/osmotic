@@ -1,13 +1,13 @@
 import type { Osmotic } from '../core/Osmotic.js';
-import type { CheerioAPI } from 'cheerio';
 import type { Data, PageNode } from './context.js';
 import type { Slot } from './options.js';
 
 /**
  * The test for {@link Osmotic.filter}: a selector that passes when the current node
- * contains a match, or a function that passes when it returns or resolves to a truthy value.
+ * contains a match, or a function that gets the current node, the collected data and the
+ * page's document, and passes when it returns or resolves to `true`.
  */
-export type FilterTest = string | (($: CheerioAPI, node: PageNode, data: Data) => boolean | Promise<boolean>);
+export type FilterTest = string | ((node: PageNode, data: Data, document: Document) => boolean | Promise<boolean>);
 
 /** Options for {@link Osmotic.recurse}. */
 export interface RecurseOptions {

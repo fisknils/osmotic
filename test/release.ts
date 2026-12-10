@@ -81,14 +81,14 @@ const listing = {
 
 // Steps that keep each branch from find() busy for wait(n), where n is the item's number
 const holders: [string, (chain: Osmotic, wait: (n: number) => Promise<void>) => Osmotic][] = [
-	['an async filter()', (c, wait) => c.filter(async ($, node) => (await wait(Number($(node).text())), true))],
+	['an async filter()', (c, wait) => c.filter(async (node) => (await wait(Number(node.textContent)), true))],
 	['data()', (c, wait) => c.set({ n: '' }).data((d) => wait(Number(d.n)))],
 	['export()', (c, wait) => c.set({ n: '' }).export('release-test-slow', 'unused', { wait })],
 	[
 		'a custom step',
 		(c, wait) =>
 			c.use(async (ctx, next) => {
-				await wait(Number(ctx.$!(ctx.node!).text()));
+				await wait(Number(ctx.node!.textContent));
 				return next(ctx);
 			}),
 	],
@@ -278,7 +278,7 @@ test('attach() and onRelease() work through next({ ...req, url }), and throw onc
 		.useFetch(rewrite)
 		.useFetch(later)
 		.use((ctx, next) => {
-			rows.push([ctx.attached, ctx.$!('h1').text()]);
+			rows.push([ctx.attached, ctx.document!.querySelector('h1')!.textContent]);
 			assert.throws(() => saved!.attach!('late', true), /until the fetch middleware returns/);
 			assert.throws(() => saved!.onRelease!(() => {}), /until the fetch middleware returns/);
 			return next(ctx);
@@ -325,7 +325,7 @@ test('every release callback has settled before end handlers run, also when a st
 		.useFetch(mw)
 		.find('p')
 		.use(async (ctx, next) => {
-			if (ctx.$!(ctx.node!).text() === '1') throw new Error('step failed');
+			if (ctx.node!.textContent === '1') throw new Error('step failed');
 			await sleep(200); // The other branches are still on the page when the run fails
 			return next(ctx);
 		})

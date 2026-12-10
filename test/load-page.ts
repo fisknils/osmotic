@@ -3,19 +3,36 @@ import assert from 'node:assert/strict';
 import { Osmotic } from '../src/index.cjs';
 import { openSite, scrape } from './helpers/index.js';
 
-test('loadPage() parses HTML with the built-in pseudo-classes and the pseudos option', () => {
-	const chain = new Osmotic().config({ pseudos: { sale: '.badge-sale' } });
-	const page = chain.loadPage(
-		'<p>Lamp</p><p class="badge-sale">Charger</p><table><tr><td>Price</td><td>99</td></tr></table>',
-		'https://example.com/shop',
+test('loadPage() returns the page as a DOM document, positioned at its root', () => {
+	const page = new Osmotic().loadPage('<p>Lamp</p><p>Charger</p>', 'https://example.com/shop');
+	assert.deepEqual(Object.keys(page).sort(), ['base', 'document', 'node', 'url']);
+	assert.equal(page.document.nodeType, 9, 'a Document node');
+	assert.equal(page.node, page.document, 'node is the document root');
+	assert.deepEqual(
+		[...page.document.querySelectorAll('p')].map((p) => p.textContent),
+		['Lamp', 'Charger'],
 	);
-	assert.equal(page.$('p:contains("Lamp")').length, 1);
-	assert.equal(page.$('td:text-is("Price") + td').text(), '99');
-	assert.equal(page.$('p:sale').text(), 'Charger');
 	assert.equal(page.url, 'https://example.com/shop');
 	assert.equal(page.base, 'https://example.com/shop');
-	assert.equal(page.$(page.node).find('p').length, 2, 'node is the document root');
 	assert.equal('attached' in page, false, 'no attached key, so spreading it keeps the current one');
+});
+
+test("steps after a loadPage() page use the selector extras and the chain's pseudos", async (t) => {
+	const site = await openSite(t, { '/': '<h1>Home</h1>' });
+	const chain: Osmotic = Osmotic.get(site.url('/'))
+		.config({ pseudos: { sale: '.badge-sale' } })
+		.use((ctx, next) =>
+			next({
+				...ctx,
+				...chain.loadPage(
+					'<p>Lamp</p><p class="badge-sale">Charger</p><table><tr><td>Price</td><td>99</td></tr></table>',
+					ctx.url!,
+				),
+			}),
+		)
+		.set({ lamp: 'p:contains("Lamp")', price: 'td:text-is("Price") + td', sale: 'p:sale', second: 'p[2]' });
+	const { rows } = await scrape(chain);
+	assert.deepEqual(rows, [{ lamp: 'Lamp', price: '99', sale: 'Charger', second: 'Charger' }]);
 });
 
 test('loadPage() takes the base from <base href>', () => {

@@ -1,7 +1,11 @@
-import type { CheerioOptions } from 'cheerio';
+/// <reference lib="dom" preserve="true" />
 
-/** Custom selector pseudo-classes: a selector alias or `(element, argument) => boolean`. */
-export type Pseudos = NonNullable<CheerioOptions['pseudos']>;
+/**
+ * Custom selector pseudo-classes, by name: a selector the pseudo-class stands for, or a
+ * function that gets each candidate DOM element and the argument in parentheses (`null`
+ * without one), and returns whether it matches.
+ */
+export type Pseudos = Record<string, string | ((element: Element, value?: string | null) => boolean)>;
 
 /** Per-slot settings. A field left out falls back to the global option. */
 export interface SlotConfig {
