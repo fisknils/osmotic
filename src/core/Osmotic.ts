@@ -379,15 +379,18 @@ export class Osmotic {
 	 * Continue only if `test` passes; otherwise the branch ends here.
 	 *
 	 * @param test - A selector, which passes when the current node contains a match, or
-	 * a function `($, node, data)`, which passes when it returns or resolves to a truthy
-	 * value.
+	 * a function `(node, data, document)`, which passes when it returns or resolves to a truthy
+	 * value. The function gets DOM nodes: the current element (or the document right after
+	 * the page loads), the data collected so far, and the page's document.
 	 * @throws When the step runs before a page is loaded, with an invalid selector, or with
 	 * what a test function throws or rejects with; the run then fails.
 	 *
 	 * @example
 	 * ```ts
 	 * .filter('.badge-sale')
-	 * .filter(($) => $('script[type="application/ld+json"]').text().includes('"Product"'))
+	 * .filter((node, data, document) =>
+	 * 	document.querySelector('script[type="application/ld+json"]')?.textContent?.includes('"Product"') ?? false,
+	 * )
 	 * ```
 	 */
 	filter(test: FilterTest): this {
@@ -568,8 +571,9 @@ export class Osmotic {
 	}
 
 	/**
-	 * Parse `html` as a page at `url`, the way fetched pages are parsed: with the built-in
-	 * pseudo-classes, the `pseudos` option and the base from `<base href>`. Use it to continue
+	 * Parse `html` as a page at `url`, the way fetched pages are parsed: into a DOM document,
+	 * the way browsers parse HTML, with the base from `<base href>`. osmotic's steps on it use
+	 * the selector extras and this chain's `pseudos` option. Use it to continue
 	 * on HTML that changed after the page loaded, such as a browser page's after a click.
 	 *
 	 * Unlike {@link Osmotic.fetchPage}, it fires no `page` event, doesn't count toward
