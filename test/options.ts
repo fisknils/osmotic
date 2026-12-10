@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Osmotic } from '../src/index.cjs';
 import { news, openSite, scrape } from './helpers/index.js';
 
@@ -50,10 +51,12 @@ test('userAgent and headers are sent with every request', async (t) => {
 	}
 });
 
-test('the default user agent is osmotic/0.1', async (t) => {
+test('the default user agent is osmotic/<version from package.json>', async (t) => {
+	const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 	const site = await openSite(t, news);
 	await scrape(Osmotic.get(site.url('/')));
-	assert.ok(site.requests.every((r) => r.headers['user-agent'] === 'osmotic/0.1'));
+	assert.ok(site.requests.length >= 2, 'robots.txt and the page');
+	for (const r of site.requests) assert.equal(r.headers['user-agent'], `osmotic/${version}`);
 });
 
 test('slots set the number of parallel requests and their own identity', async (t) => {
