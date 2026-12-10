@@ -1,4 +1,4 @@
-/// <reference lib="dom" />
+/// <reference lib="dom" preserve="true" />
 
 /** Fields collected along a branch of the chain. */
 export type Data = Record<string, unknown>;

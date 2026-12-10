@@ -1,4 +1,4 @@
-/// <reference lib="dom" />
+/// <reference lib="dom" preserve="true" />
 
 /**
  * Custom selector pseudo-classes, by name: a selector the pseudo-class stands for, or a
