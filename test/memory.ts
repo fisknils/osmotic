@@ -1,20 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { CheerioAPI } from 'cheerio';
 import { Osmotic, type Step } from '../src/index.cjs';
 import { archive, archivePage, heapUsed, LiveSet, openSite, peakHeap } from './helpers/index.js';
 
 // Record the DOM of every page reaching this step, without keeping it alive
 const track =
-	(pages: LiveSet<CheerioAPI>): Step =>
+	(pages: LiveSet<Document>): Step =>
 	(ctx, next) => {
-		pages.add(new URL(ctx.url!).pathname + new URL(ctx.url!).search, ctx.$!);
+		pages.add(new URL(ctx.url!).pathname + new URL(ctx.url!).search, ctx.document!);
 		return next(ctx);
 	};
 
 test('a long crawl keeps only the pages it is working on in memory', async (t) => {
 	const site = await openSite(t, archive({ pages: 30 }));
-	const pages = new LiveSet<CheerioAPI>();
+	const pages = new LiveSet<Document>();
 	const mostAlive: number[] = [];
 	await Osmotic.get(site.url(archivePage(1)))
 		.recurse('a.older@href')
@@ -31,7 +30,7 @@ test('a long crawl keeps only the pages it is working on in memory', async (t) =
 for (const command of ['follow', 'recurse'] as const) {
 	test(`a page's DOM is released while requests for its links wait for a slot (${command})`, async (t) => {
 		const site = await openSite(t, archive({ pages: 1, articles: 20 }));
-		const pages = new LiveSet<CheerioAPI>();
+		const pages = new LiveSet<Document>();
 		const listingAlive: boolean[] = [];
 		await Osmotic.get(site.url(archivePage(1)))
 			.use(track(pages))
@@ -51,7 +50,7 @@ for (const command of ['follow', 'recurse'] as const) {
 }
 
 // osmotic copies attribute values (detach() in src/utils/pick.ts), because V8 can keep a short
-// substring as a slice of the whole page. cheerio's current parser builds new strings, so this
+// substring as a slice of the whole page. The parser may build new strings anyway, so this
 // guards the outcome rather than detach() itself.
 test("extracted values don't keep the pages' HTML alive", async (t) => {
 	const site = await openSite(t, archive({ pages: 1, articles: 10, padding: 1_000_000 }));

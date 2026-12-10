@@ -39,10 +39,44 @@ test('custom pseudos can be selector aliases or functions', async (t) => {
 		.config({
 			pseudos: {
 				sale: '.badge-sale',
-				sku: (el, value) => el.attribs['data-sku'] === value,
+				sku: (el, value) => el.getAttribute('data-sku') === value,
 			},
 		})
 		.set({ badge: ':sale', name: 'li:sku(DESK-LAMP) h2' });
 	const { rows } = await scrape(chain);
 	assert.deepEqual(rows, [{ badge: 'Sale', name: 'Desk lamp' }]);
+});
+
+test('pseudo-class functions get DOM elements', async (t) => {
+	const site = await openSite(t, shop);
+	const seen: string[] = [];
+	const chain = Osmotic.get(site.url('/category/lamps'))
+		.config({
+			pseudos: {
+				// Every element in the page is tested, so record only the products
+				spy: (el) => (el.classList.contains('product') && seen.push(`${el.localName}.${el.className}`), false),
+			},
+		})
+		.set({ none: ':spy' });
+	await scrape(chain);
+	assert.deepEqual(seen, ['li.product']);
+});
+
+test('find(), follow() and recurse() take the selector extras', async (t) => {
+	const site = await openSite(t, shop);
+	const config = { pseudos: { sku: (el: Element, value?: string | null) => el.getAttribute('data-sku') === value } };
+	const found = await scrape(
+		Osmotic.get(site.url('/product/desk-lamp'))
+			.find('.offer:has(.method:text-is("Pickup"))')
+			.set({ seller: '.seller' }),
+	);
+	assert.deepEqual(found.rows, [{ seller: 'Lampbutiken' }]);
+	const followed = await scrape(
+		Osmotic.get(site.url('/category/lamps')).follow('li:sku(DESK-LAMP) a@href').set({ name: 'h1' }).config(config),
+	);
+	assert.deepEqual(followed.rows, [{ name: 'Desk lamp' }]);
+	const recursed = await scrape(
+		Osmotic.get(site.url('/category/lamps')).recurse('a:contains("Next")@href').set({ sku: 'li.product@data-sku' }),
+	);
+	assert.deepEqual(recursed.rows.map((r) => r.sku).sort(), ['DESK-LAMP', 'FLOOR-LAMP']);
 });

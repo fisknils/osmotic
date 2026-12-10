@@ -37,6 +37,12 @@ test('"@attr" and "" read the current node itself', async (t) => {
 	assert.deepEqual(rows, [{ sku: 'DESK-LAMP', name: 'Desk lamp' }]);
 });
 
+test('"" and "@attr" right after get() read the document: its text, and no attributes', async (t) => {
+	const site = await openSite(t, { '/': '<html lang="sv"><body><h1>Title</h1><p>Text</p></body></html>' });
+	const { rows } = await scrape(Osmotic.get(site.url('/')).set({ all: '', lang: '@lang' }));
+	assert.deepEqual(rows, [{ all: 'TitleText', lang: undefined }]);
+});
+
 test('missing values: empty text, undefined attributes, and no array entries', async (t) => {
 	const site = await openSite(t, shop);
 	const chain = Osmotic.get(site.url('/product/usb-charger')).set({
